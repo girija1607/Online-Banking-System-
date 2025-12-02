@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Online Banking App</title>
+</head>
+<body>
+
+<h1>Online Banking UI</h1>
+
+<button onclick="callHelloApi()">Check API Status</button>
+<p id="statusResult"></p>
+
+<hr>
+
+<!-- -------------------- CUSTOMER ADD / EDIT -------------------- -->
+
+<h2>Add / Edit Customer</h2>
+
+<form id="customerForm" onsubmit="saveCustomer(event)">
+    <input type="hidden" id="customerId">
+
+    <label>Full Name: </label>
+    <input type="text" id="fullName" required> <br><br>
+
+    <label>Email: </label>
+    <input type="email" id="email" required> <br><br>
+
+    <label>Phone: </label>
+    <input type="text" id="phone" required> <br><br>
+
+    <button type="submit" id="submitBtn">Add Customer</button>
+</form>
+
+<p id="addMsg"></p>
+
+<hr>
+
+<h2>Customer List</h2>
+<button onclick="loadCustomers()">Load Customers</button>
+
+<table border="1" cellpadding="8" cellspacing="0" style="margin-top:10px;">
+    <thead>
+    <tr>
+        <th>ID</th>
+        <th>Full Name</th>
+        <th>Email</th>
+        <th>Phone</th>
+        <th>Actions</th>
+    </tr>
+    </thead>
+    <tbody id="customerTableBody">
+    </tbody>
+</table>
+
+<hr>
+
+<!-- -------------------- CREATE ACCOUNT -------------------- -->
+
+<h2>Create Account</h2>
+
+<form id="accountForm" onsubmit="createAccount(event)">
+    <label>Customer ID: </label>
+    <input type="number" id="accCustomerId" required> <br><br>
+
+    <label>Account Type: </label>
+    <input type="text" id="accountType" placeholder="SAVINGS / CURRENT" required> <br><br>
+
+    <label>Initial Balance: </label>
+    <input type="number" step="0.01" id="initialBalance" required> <br><br>
+
+    <button type="submit">Create Account</button>
+</form>
+
+<p id="accountMsg"></p>
+
+<hr>
+
+<!-- -------------------- ACCOUNTS LIST -------------------- -->
+
+<h2>Accounts</h2>
+<button onclick="loadAccounts()">Load Accounts</button>
+
+<table border="1" cellpadding="8" cellspacing="0" style="margin-top:10px;">
+    <thead>
+    <tr>
+        <th>ID</th>
+        <th>Account Number</th>
+        <th>Account Type</th>
+        <th>Balance</th>
+        <th>Actions</th>
+    </tr>
+    </thead>
+    <tbody id="accountTableBody">
+    </tbody>
+</table>
+
+<hr>
+
+<!-- -------------------- TRANSACTIONS -------------------- -->
+
+<h2>Transaction History</h2>
+<p>Last viewed account transactions:</p>
+
+<table border="1" cellpadding="8" cellspacing="0" style="margin-top:10px;">
+    <thead>
+    <tr>
+        <th>ID</th>
+        <th>Type</th>
+        <th>Amount</th>
+        <th>Timestamp</th>
+    </tr>
+    </thead>
+    <tbody id="transactionTableBody"></tbody>
+</table>
+
+<hr>
+
+<!-- -------------------- TRANSFER FORM -------------------- -->
+
+<h2>Transfer Amount</h2>
+
+<form id="transferForm" onsubmit="transferFunds(event)">
+    <label>From Account ID: </label>
+    <input type="number" id="fromAccountId" required> <br><br>
+
+    <label>To Account ID: </label>
+    <input type="number" id="toAccountId" required> <br><br>
+
+    <label>Amount: </label>
+    <input type="number" step="0.01" id="transferAmount" required> <br><br>
+
+    <button type="submit">Transfer</button>
+</form>
+
+<p id="transferMsg"></p>
+
+<script>
+    // -------------------- BASIC API TEST --------------------
+    function callHelloApi() {
+        fetch('/hello')
+            .then(response => response.text())
+            .then(data => document.getElementById('statusResult').innerText = data)
+            .catch(() => document.getElementById('statusResult').innerText = 'API call failed');
+    }
+
+    // -------------------- CUSTOMER FUNCTIONS --------------------
+
+    function loadCustomers() {
+        fetch('/api/customers')
+            .then(response => response.json())
+            .then(data => {
+                const tbody = document.getElementById('customerTableBody');
+                tbody.innerHTML = '';
+
+                (Array.isArray(data) ? data : [data]).forEach(cust => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${cust.id}</td>
+                        <td>${cust.fullName}</td>
+                        <td>${cust.email}</td>
+                        <td>${cust.phone}</td>
+                        <td>
+                          <button onclick="editCustomer(${cust.id}, '${cust.fullName}', '${cust.email}', '${cust.phone}')">Edit</button>
+                          <button onclick="deleteCustomer(${cust.id})">Delete</button>
+                        </td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            });
+    }
+
+    function saveCustomer(event) {
+        event.preventDefault();
+
+        const id = document.getElementById('customerId').value;
+
+        const customer = {
+            fullName: document.getElementById('fullName').value,
+            email: document.getElementById('email').value,
+            phone: document.getElementById('phone').value
+        };
+
+        fetch(id ? `/api/customers/${id}` : '/api/customers', {
+            method: id ? 'PUT' : 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(customer)
+        })
+            .then(response => response.json())
+            .then(() => {
+                document.getElementById('addMsg').innerText =
+                        id ? "Customer updated!" : "Customer added!";
+                document.getElementById('customerForm').reset();
+                document.getElementById('submitBtn').innerText = "Add Customer";
+                document.getElementById('customerId').value = "";
+                loadCustomers();
+            });
+    }
+
+    function editCustomer(id, name, email, phone) {
+        document.getElementById('customerId').value = id;
+        document.getElementById('fullName').value = name;
+        document.getElementById('email').value = email;
+        document.getElementById('phone').value = phone;
+        document.getElementById('submitBtn').innerText = "Update Customer";
+    }
+
+    function deleteCustomer(id) {
+        if (!confirm("Delete this customer?")) return;
+        fetch(`/api/customers/${id}`, { method: 'DELETE' })
+            .then(() => loadCustomers());
+    }
+
+    // -------------------- ACCOUNT FUNCTIONS --------------------
+
+    function createAccount(event) {
+        event.preventDefault();
+
+        const params = new URLSearchParams();
+        params.append('customerId', document.getElementById('accCustomerId').value);
+        params.append('accountType', document.getElementById('accountType').value);
+        params.append('initialBalance', document.getElementById('initialBalance').value);
+
+        fetch('/api/accounts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: params.toString()
+        })
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('accountMsg').innerText =
+                        "Account created. Account Number: " + data.accountNumber;
+                document.getElementById('accountForm').reset();
+                loadAccounts();
+            });
+    }
+
+    function loadAccounts() {
+    fetch('/api/accounts')
+        .then(response => response.json())
+        .then(data => {
+            const tbody = document.getElementById('accountTableBody');
+            tbody.innerHTML = '';
+
+            (Array.isArray(data) ? data : [data]).forEach(acc => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${acc.id}</td>
+                    <td>${acc.accountNumber}</td>
+                    <td>${acc.accountType}</td>
+                    <td>${acc.balance}</td>
+                    <td>
+                      <button onclick="depositAmount(${acc.id})">Deposit</button>
+                      <button onclick="withdrawAmount(${acc.id})">Withdraw</button>
+                      <button onclick="viewTransactions(${acc.id})">View Txns</button>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        });
+}
+
+
+    function depositAmount(id) {
+        const amt = prompt("Deposit amount:");
+        if (!amt) return;
+
+        fetch(`/api/accounts/${id}/deposit?amount=${amt}`, { method: 'POST' })
+            .then(response => response.json())
+            .then(data => {
+                alert("Deposit successful! New balance: " + data.balance);
+                loadAccounts();
+            });
+    }
+
+    function withdrawAmount(id) {
+        const amt = prompt("Withdraw amount:");
+        if (!amt) return;
+
+        fetch(`/api/accounts/${id}/withdraw?amount=${amt}`, { method: 'POST' })
+            .then(response => {
+                if (!response.ok) return response.text().then(msg => { throw new Error(msg); });
+                return response.json();
+            })
+            .then(data => {
+                alert("Withdraw successful! New balance: " + data.balance);
+                loadAccounts();
+            })
+            .catch(error => alert(error.message));
+    }
+
+    function viewTransactions(id) {
+        fetch(`/api/accounts/${id}/transactions`)
+            .then(response => response.json())
+            .then(data => {
+                const tbody = document.getElementById('transactionTableBody');
+                tbody.innerHTML = '';
+
+                (Array.isArray(data) ? data : [data]).forEach(tx => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${tx.id}</td>
+                        <td>${tx.type}</td>
+                        <td>${tx.amount}</td>
+                        <td>${tx.timestamp}</td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            });
+    }
+
+    // -------------------- TRANSFER FUNCTION --------------------
+
+    function transferFunds(event) {
+        event.preventDefault();
+
+        const fromId = document.getElementById('fromAccountId').value;
+        const toId = document.getElementById('toAccountId').value;
+        const amtStr = document.getElementById('transferAmount').value;
+
+        const amount = parseFloat(amtStr);
+        if (isNaN(amount) || amount <= 0) {
+            document.getElementById('transferMsg').innerText = "Invalid amount";
+            return;
+        }
+
+        const params = new URLSearchParams();
+        params.append('fromAccountId', fromId);
+        params.append('toAccountId', toId);
+        params.append('amount', amount);
+
+        fetch('/api/accounts/transfer?' + params.toString(), {
+            method: 'POST'
+        })
+            .then(response => {
+                if (!response.ok) {
+                    return response.text().then(msg => { throw new Error(msg); });
+                }
+                return response.text();
+            })
+            .then(msg => {
+                document.getElementById('transferMsg').innerText = msg;
+                document.getElementById('transferForm').reset();
+                loadAccounts(); // refresh balances
+            })
+            .catch(error => {
+                console.error('Error during transfer', error);
+                document.getElementById('transferMsg').innerText =
+                    "Transfer failed: " + error.message;
+            });
+    }
+</script>
+
+</body>
+</html>
